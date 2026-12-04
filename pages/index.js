@@ -17,7 +17,9 @@ import { getHolidayName } from "../lib/holidays";
 import { buildRecurringOccurrences } from "../lib/recurrence";
 import LoginScreen from "../components/LoginScreen";
 
-const YEAR = 2026;
+const FIRST_YEAR = 2026;
+const LAST_YEAR = 2027;
+const MONTH_COUNT = (LAST_YEAR - FIRST_YEAR + 1) * 12;
 const WEEKDAY_OPTIONS = [
   { value: 0, label: "일요일" },
   { value: 1, label: "월요일" },
@@ -44,21 +46,25 @@ const PATTERN_OPTIONS = [
   { value: "businessday", label: "영업일 기준" },
 ];
 
-function pad(value) {
-  return String(value).padStart(2, "0");
+// monthIndex는 FIRST_YEAR 1월을 0으로 하는 전체 기간 기준 월 번호다.
+function toMonthIndex(date) {
+  return (date.getFullYear() - FIRST_YEAR) * 12 + date.getMonth();
+}
+
+function monthIndexToDate(monthIndex, day = 1) {
+  return new Date(FIRST_YEAR + Math.floor(monthIndex / 12), monthIndex % 12, day);
 }
 
 function buildInitialDate() {
   const today = new Date();
-  const monthIndex = today.getMonth();
-  const monthDate = new Date(YEAR, monthIndex, 1);
-  const lastDay = endOfMonth(monthDate).getDate();
-  const day = Math.min(today.getDate(), lastDay);
+  const todayIndex = toMonthIndex(today);
 
-  return {
-    monthIndex,
-    dateKey: `${YEAR}-${pad(monthIndex + 1)}-${pad(day)}`,
-  };
+  if (todayIndex >= 0 && todayIndex < MONTH_COUNT) {
+    return { monthIndex: todayIndex, dateKey: toDateKey(today) };
+  }
+
+  const monthIndex = todayIndex < 0 ? 0 : MONTH_COUNT - 1;
+  return { monthIndex, dateKey: toDateKey(monthIndexToDate(monthIndex)) };
 }
 
 function toDateKey(date) {
@@ -98,7 +104,7 @@ function sortEvents(events) {
 }
 
 function buildMonth(monthIndex) {
-  const monthDate = new Date(YEAR, monthIndex, 1);
+  const monthDate = monthIndexToDate(monthIndex);
   const monthStart = startOfMonth(monthDate);
   const monthEnd = endOfMonth(monthDate);
   const calendarStart = startOfWeek(monthStart, { weekStartsOn: 0 });
@@ -106,7 +112,7 @@ function buildMonth(monthIndex) {
 
   return {
     label: format(monthDate, "yyyy년 M월", { locale: ko }),
-    month: monthIndex + 1,
+    month: monthDate.getMonth() + 1,
     monthDate,
     days: eachDayOfInterval({ start: calendarStart, end: calendarEnd }),
   };
@@ -153,15 +159,24 @@ function Calendar({ authFetch, onLogout }) {
   const selectedEvents = eventsByDate[selectedDate] || [];
 
   useEffect(() => {
+    const years = Array.from(
+      { length: LAST_YEAR - FIRST_YEAR + 1 },
+      (_, offset) => FIRST_YEAR + offset
+    );
+
     Promise.all([
-      authFetch("/api/events?year=2026").then(async (response) => {
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || "일정을 불러오지 못했습니다.");
-        }
-        return data.events || [];
-      }),
-      authFetch("/api/recurring?year=2026").then(async (response) => {
+      Promise.all(
+        years.map((year) =>
+          authFetch(`/api/events?year=${year}`).then(async (response) => {
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.error || "일정을 불러오지 못했습니다.");
+            }
+            return data.events || [];
+          })
+        )
+      ).then((lists) => lists.flat()),
+      authFetch("/api/recurring").then(async (response) => {
         const data = await response.json();
         if (!response.ok) {
           throw new Error(data.error || "반복업무를 불러오지 못했습니다.");
@@ -343,11 +358,11 @@ function Calendar({ authFetch, onLogout }) {
   function moveMonth(direction) {
     setCurrentMonthIndex((current) => {
       const nextMonth = current + direction;
-      if (nextMonth < 0 || nextMonth > 11) {
+      if (nextMonth < 0 || nextMonth >= MONTH_COUNT) {
         return current;
       }
 
-      const nextDateKey = `${YEAR}-${pad(nextMonth + 1)}-01`;
+      const nextDateKey = toDateKey(monthIndexToDate(nextMonth));
       setSelectedDate(nextDateKey);
       setIsModalOpen(false);
       resetForm(nextDateKey);
@@ -366,16 +381,16 @@ function Calendar({ authFetch, onLogout }) {
     setContent(schedule.content);
     setStatusMessage(`수정 중: ${toKoreanDateLabel(schedule.event_date)}`);
     setIsModalOpen(false);
-    setCurrentMonthIndex(parseISO(schedule.event_date).getMonth());
+    setCurrentMonthIndex(toMonthIndex(parseISO(schedule.event_date)));
   }
 
   return (
     <>
       <Head>
-        <title>2026 한국 캘린더</title>
+        <title>2026–2027 한국 캘린더</title>
         <meta
           name="description"
-          content="2026년 한국 공휴일과 반복업무를 관리할 수 있는 공유 캘린더"
+          content="2026~2027년 한국 공휴일과 반복업무를 관리할 수 있는 공유 캘린더"
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
@@ -385,7 +400,7 @@ function Calendar({ authFetch, onLogout }) {
           <div className="panel-heading">
             <div>
               <p className="eyebrow">South Korea / KST</p>
-              <h1>2026 Monthly Calendar</h1>
+              <h1>2026–2027 Monthly Calendar</h1>
             </div>
             <div className="legend">
               {CATEGORY_OPTIONS.map((option) => (
@@ -418,7 +433,7 @@ function Calendar({ authFetch, onLogout }) {
                 type="button"
                 className="month-nav-button"
                 onClick={() => moveMonth(1)}
-                disabled={currentMonthIndex === 11}
+                disabled={currentMonthIndex === MONTH_COUNT - 1}
               >
                 →
               </button>
@@ -835,14 +850,14 @@ export default function Home() {
     setNotice(message);
   }, []);
 
-  // 로그인 후 30분이 지나면 자동으로 로그아웃한다.
+  // 로그인 후 2시간이 지나면 자동으로 로그아웃한다.
   useEffect(() => {
     if (!session) {
       return undefined;
     }
 
     const timer = setTimeout(
-      () => logout("30분이 지나 자동으로 로그아웃되었습니다."),
+      () => logout("2시간이 지나 자동으로 로그아웃되었습니다."),
       Math.max(session.expiresAt - Date.now(), 0)
     );
     return () => clearTimeout(timer);
