@@ -33,7 +33,7 @@ export default function LoginScreen({ onLogin, notice }) {
   return (
     <>
       <Head>
-        <title>로그인 | 2026 Calendar</title>
+        <title>로그인 | 2026–2027 Calendar</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex" />
       </Head>
@@ -41,7 +41,7 @@ export default function LoginScreen({ onLogin, notice }) {
       <main className="login-shell">
         <form className="panel login-panel" onSubmit={handleSubmit}>
           <p className="eyebrow">South Korea / KST</p>
-          <h1>2026 Monthly Calendar</h1>
+          <h1>2026–2027 Monthly Calendar</h1>
 
           <label className="input-wrap">
             <span>비밀번호</span>

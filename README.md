@@ -1,6 +1,6 @@
-# 2026 Korea Shared Calendar
+# 2026–2027 Korea Shared Calendar
 
-Next.js and Postgres based calendar for 2026 South Korea schedules.
+Next.js and Postgres based calendar for 2026–2027 South Korea schedules.
 
 ## Local setup
 
@@ -23,6 +23,6 @@ The app auto-creates the `calendar_events` table on first API access.
 
 Set `SITE_PASSWORD` to require a password before the calendar is shown.
 The password is asked on every page load (refresh or new tab), and a login
-expires automatically after 30 minutes. All API routes reject requests without
+expires automatically after 2 hours. All API routes reject requests without
 a valid session token. Changing `SITE_PASSWORD` logs everyone out.
 If it is not set, the API is open.
