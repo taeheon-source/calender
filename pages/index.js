@@ -15,6 +15,7 @@ import {
 import { ko } from "date-fns/locale";
 import { getHolidayName } from "../lib/holidays";
 import { buildRecurringOccurrences } from "../lib/recurrence";
+import { MARKET_CATEGORY, MARKET_EVENTS } from "../lib/marketEvents";
 import LoginScreen from "../components/LoginScreen";
 
 const FIRST_YEAR = 2026;
@@ -119,6 +120,10 @@ function buildMonth(monthIndex) {
 }
 
 function getCategoryMeta(category) {
+  if (category === MARKET_CATEGORY.value) {
+    return MARKET_CATEGORY;
+  }
+
   return CATEGORY_OPTIONS.find((option) => option.value === category) || CATEGORY_OPTIONS[0];
 }
 
@@ -152,7 +157,7 @@ function Calendar({ authFetch, onLogout }) {
     [recurringRules, currentMonth.monthDate]
   );
   const mergedEvents = useMemo(
-    () => sortEvents([...events, ...recurringOccurrences]),
+    () => sortEvents([...MARKET_EVENTS, ...events, ...recurringOccurrences]),
     [events, recurringOccurrences]
   );
   const eventsByDate = useMemo(() => groupEventsByDate(mergedEvents), [mergedEvents]);
@@ -371,7 +376,7 @@ function Calendar({ authFetch, onLogout }) {
   }
 
   function beginEdit(schedule) {
-    if (schedule.source_type === "recurring") {
+    if (schedule.source_type) {
       return;
     }
 
@@ -412,6 +417,12 @@ function Calendar({ authFetch, onLogout }) {
                   {option.label}
                 </span>
               ))}
+              <span
+                className="legend-chip"
+                style={{ "--chip-color": MARKET_CATEGORY.color }}
+              >
+                {MARKET_CATEGORY.label}
+              </span>
               <button className="logout-button" type="button" onClick={() => onLogout()}>
                 로그아웃
               </button>
@@ -801,12 +812,16 @@ function Calendar({ authFetch, onLogout }) {
                         <div>
                           <p>{schedule.content}</p>
                           <small>
-                            {schedule.source_type === "recurring" ? "반복업무" : "일반 일정"}
+                            {schedule.source_type === "recurring"
+                              ? "반복업무"
+                              : schedule.source_type === "market"
+                              ? "통화정책 일정 (고정)"
+                              : "일반 일정"}
                           </small>
                         </div>
                       </div>
                       <div className="agenda-actions">
-                        {schedule.source_type === "recurring" ? (
+                        {schedule.source_type === "market" ? null : schedule.source_type === "recurring" ? (
                           <button
                             type="button"
                             onClick={() => handleDeleteRecurring(schedule.rule_id)}
